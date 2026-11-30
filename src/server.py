@@ -21,7 +21,7 @@ def createServerSocket() -> None:
         serverSocket.setblocking(False)
         selector.register(serverSocket, selectors.EVENT_READ, data=None)
     except socket.gaierror as e:
-        print(f"Unable to resolve DNS hostname: {hostname}\n{e}")
+        print(f"Unable to create socket: {e}")
         sys.exit(-1)
 
 def acceptConnection(clientSocket : socket.socket) -> None:

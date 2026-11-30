@@ -30,11 +30,14 @@ def moveIsValid(fen : str, move : str) -> bool:
     return (fromRow, fromColumn, toRow, toColumn) in getValidMoves(fen)
 
 def doMoveString(fen: str, move: str) -> str:
+    promoteTo = None
+    if len(move) >= 5:
+        promoteTo = move[4]
     fromRow = ord(move[1]) - ord('1')
     fromColumn = ord(move[0]) - ord('a')
     toRow = ord(move[3]) - ord('1')
     toColumn = ord(move[2]) - ord('a')
-    return doMove(fen, (fromRow, fromColumn, toRow, toColumn), None)
+    return doMove(fen, (fromRow, fromColumn, toRow, toColumn), promoteTo)
 
 def doMove(fen : str, move : tuple[int, int, int, int], promoteTo = None) -> str:
     fenParts = fen.split(" ")
@@ -52,9 +55,30 @@ def doMove(fen : str, move : tuple[int, int, int, int], promoteTo = None) -> str
     board[toRow][toColumn] = sourceSquare
     board[fromRow][fromColumn] = ' '
 
+    if sourceSquare.lower() == "p" and (toRow == 7 and turn == "w" or toRow == 0 and turn == "b"):
+        if promoteTo is None:          board[toRow][toColumn] = "Q" if toRow == 7 else "q"
+        elif promoteTo.lower() == "q": board[toRow][toColumn] = "Q" if toRow == 7 else "q"
+        elif promoteTo.lower() == "n": board[toRow][toColumn] = "N" if toRow == 7 else "n"
+        elif promoteTo.lower() == "b": board[toRow][toColumn] = "B" if toRow == 7 else "b"
+        elif promoteTo.lower() == "r": board[toRow][toColumn] = "R" if toRow == 7 else "r"
+        else:                          board[toRow][toColumn] = "Q" if toRow == 7 else "q"
+
     castlingRights = updateCastlingRights(castlingRights, board, move)
 
-    #todo: en passant
+    if enPassantTarget is not None and len(enPassantTarget) >= 2:
+            enPassantColumn = ord(enPassantTarget[0]) - ord('a')
+            enPassantRow = ord(enPassantTarget[1]) - ord('1')
+            enPassantTargetValid = inRange(enPassantRow, enPassantColumn)
+            moveeIsPawn = sourceSquare.lower() == "p"
+            if enPassantTargetValid and moveeIsPawn:
+                if toRow == enPassantRow and toColumn == enPassantColumn:
+                    board[fromRow][toColumn] = " "
+                    print(f"({fromRow},{toColumn})")
+    enPassantTarget = "-"
+    if turn == "w" and fromRow == 1 and toRow == 3:
+            enPassantTarget = f"{chr(ord('a') + fromColumn)}3"
+    if turn == "b" and fromRow == 6 and toRow == 4:
+        enPassantTarget = f"{chr(ord('a') + fromColumn)}6"
 
     fullMove += 1
     turn = "w" if turn == "b" else "b"
@@ -175,14 +199,24 @@ def pawnVisibleSquares(row : int, column : int, pieceColor : str, board : list[l
     leftColumn = column - 1
     rightColumn = column + 1
 
+    enPassantTargetRow = -1
+    enPassantTargetColumn = -1
+    if len(enPassantTarget) >= 2:
+        enPassantTargetColumn = ord(enPassantTarget[0]) - ord('a')
+        enPassantTargetRow = ord(enPassantTarget[1]) - ord('1')
+        if not inRange(enPassantTargetRow, enPassantTargetColumn):
+            enPassantTargetRow = -1
+            enPassantTargetColumn = -1
+
     for i in [leftColumn, rightColumn]:
         if inRange(targetRow, i):
+            if targetRow == enPassantTargetRow and i == enPassantTargetColumn:
+                visibleSquares.append((targetRow, i))
+                continue
             pieceAtTarget = board[targetRow][i]
             if pieceAtTarget != " ":
                 if getPieceColor(pieceAtTarget) != pieceColor:
                     visibleSquares.append((targetRow, i))
-
-    # todo: en passant
 
     return visibleSquares
 
